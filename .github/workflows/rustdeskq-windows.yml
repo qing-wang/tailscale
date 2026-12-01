@@ -1,0 +1,51 @@
+name: rustdeskq-windows
+
+# RustDeskQ fork：建 Windows 版 tailscaled.exe / tailscale.exe（含本機磁碟 log 預設關的 patch）。
+# 產物是可攜 exe，手動提權換檔部署（見 RustDeskQ 的 doc/headscale-direct-connect.md §9）；
+# 不走 TaipeiBridge（tailscaled 是系統服務）。
+#
+# ⚠️ 這個分支固定在上游 release tag v1.104.7（capver 148），以相容自架 Headscale 0.29.7。
+#    不要 rebase 到 main——新版改用 PacketFilters，Headscale 0.29.7 下會 deny 所有入站。
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "rustdeskq/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod   # 讀 go.mod 的 go 1.27.4，裝對應 Go
+
+      - name: Build tailscaled.exe + tailscale.exe (windows/amd64)
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go build -o tailscaled.exe ./cmd/tailscaled
+          go build -o tailscale.exe  ./cmd/tailscale
+          .\tailscaled.exe --version
+
+      - name: SHA256
+        shell: pwsh
+        run: |
+          Get-FileHash tailscaled.exe -Algorithm SHA256 | Format-List
+          Get-FileHash tailscale.exe  -Algorithm SHA256 | Format-List
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tailscale-windows-amd64
+          path: |
+            tailscaled.exe
+            tailscale.exe
+          if-no-files-found: error
+          retention-days: 30

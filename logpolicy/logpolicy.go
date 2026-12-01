@@ -686,7 +686,12 @@ func (opts Options) init(disableLogging bool) (*logtail.Config, *Policy) {
 	if runtime.GOOS == "windows" && conf.Collection == logtail.CollectionNode {
 		logID := newc.PublicID.String()
 		exe, _ := os.Executable()
-		if strings.EqualFold(filepath.Base(exe), "tailscaled.exe") {
+		// RustDeskQ fork: 本機磁碟 log 預設「關」，節點真實 IP 與 magicsock/netcheck
+		// 等 verbose chatter 一律不落地。要臨時除錯時，設 RUSTDESKQ_TS_DISK_LOG=1
+		// （寫進 %ProgramData%\Tailscale\tailscaled-env.txt）重啟即恢復寫檔，查完刪掉該行。
+		// 關閉時標準 logger 退回 logtail logger，其上傳已被 TS_NO_LOGS_NO_SUPPORT 擋掉；
+		// 前景執行 tailscaled 時 log 仍即時噴到 stderr，除錯不受影響。
+		if envknob.Bool("RUSTDESKQ_TS_DISK_LOG") && strings.EqualFold(filepath.Base(exe), "tailscaled.exe") {
 			// Alongside the log config: %ProgramData%\Tailscale\Logs for
 			// the service, or %LocalAppData%\Tailscale\Logs for a tailscaled
 			// run by a regular user. See LogsDir.
